@@ -19,7 +19,9 @@ export async function saveDataUrl(dataUrl: unknown, folder: string): Promise<str
 
   // Vercel par naya connection OIDC use karta hai (BLOB_STORE_ID), purana BLOB_READ_WRITE_TOKEN
   if (process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID) {
-    const blob = await put(`idcard/${folder}/file.${ext}`, bytes, { access: "public", addRandomSuffix: true, contentType: match[1] });
+    // token set ho to wahi bhejte hain, warna SDK OIDC ko pehle use karta hai
+    const token = process.env.BLOB_READ_WRITE_TOKEN;
+    const blob = await put(`idcard/${folder}/file.${ext}`, bytes, { access: "public", addRandomSuffix: true, contentType: match[1], ...(token ? { token } : {}) });
     return blob.url;
   }
   if (process.env.NODE_ENV === "production") throw new Error("Storage is not configured: connect a Vercel Blob store (BLOB_STORE_ID or BLOB_READ_WRITE_TOKEN).");
