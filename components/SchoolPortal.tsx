@@ -46,7 +46,7 @@ export default function SchoolPortal({ token }: { token: string }) {
   return (
     <>
       <IdCardEditor onBack={() => undefined} school={{ token, initial: order }} />
-      <div className="fixed bottom-4 right-4 z-50 w-[min(92vw,320px)] rounded-2xl border border-white/10 bg-[#14152a] p-3 text-sm text-[#e4e3f3] shadow-2xl">
+      <div className="fixed z-[100] bottom-4 right-4 z-50 w-[min(92vw,320px)] rounded-2xl border border-white/10 bg-[#14152a] p-3 text-sm text-[#e4e3f3] shadow-2xl">
         <button
           type="button"
           onClick={makeLink}
