@@ -17,11 +17,12 @@ export async function saveDataUrl(dataUrl: unknown, folder: string): Promise<str
   if (bytes.length < 1 || bytes.length > MAX_BYTES) throw new Error("Image is too large (max 1.5 MB).");
   const ext = TYPES[match[1]];
 
-  if (process.env.BLOB_READ_WRITE_TOKEN) {
+  // Vercel par naya connection OIDC use karta hai (BLOB_STORE_ID), purana BLOB_READ_WRITE_TOKEN
+  if (process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID) {
     const blob = await put(`idcard/${folder}/file.${ext}`, bytes, { access: "public", addRandomSuffix: true, contentType: match[1] });
     return blob.url;
   }
-  if (process.env.NODE_ENV === "production") throw new Error("Storage is not configured: set BLOB_READ_WRITE_TOKEN.");
+  if (process.env.NODE_ENV === "production") throw new Error("Storage is not configured: connect a Vercel Blob store (BLOB_STORE_ID or BLOB_READ_WRITE_TOKEN).");
   const name = `${randomBytes(12).toString("hex")}.${ext}`;
   await mkdir(UPLOADS, { recursive: true });
   await writeFile(path.join(UPLOADS, name), bytes);
