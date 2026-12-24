@@ -21,6 +21,8 @@ export async function saveDataUrl(dataUrl: unknown, folder: string): Promise<str
   if (process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID) {
     // token set ho to wahi bhejte hain, warna SDK OIDC ko pehle use karta hai
     const token = process.env.BLOB_READ_WRITE_TOKEN;
+    // debug: sirf store id aur token hai ya nahi, secret log nahi hota. Fix hone ke baad hata do.
+    console.log("Blob auth", { hasToken: Boolean(token), tokenStore: token?.split("_")[3], storeId: process.env.BLOB_STORE_ID });
     const blob = await put(`idcard/${folder}/file.${ext}`, bytes, { access: "public", addRandomSuffix: true, contentType: match[1], ...(token ? { token } : {}) });
     return blob.url;
   }
