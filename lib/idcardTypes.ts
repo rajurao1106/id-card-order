@@ -36,9 +36,9 @@ export const FONT_LABEL: Record<FontKey, string> = {
   arial: "Arial", verdana: "Verdana", trebuchet: "Trebuchet", georgia: "Georgia", times: "Times New Roman", courier: "Courier New", impact: "Impact", hindi: "Hindi (Sans)", hindiSerif: "Hindi (Serif)",
 };
 // built-in card backgrounds (jab koi background image upload na ho)
-export const BG_KINDS = ["wave", "band", "corners", "diagonal", "plain", "blank"] as const;
+export const BG_KINDS = ["wave", "band", "corners", "diagonal", "plain", "blank", "spine", "arch", "panel", "dots", "ribbon", "peaks", "tint", "frame", "orbit", "stripes", "chevron", "rows", "rings", "notebook", "blocks"] as const;
 export type BgKind = (typeof BG_KINDS)[number];
-export const BG_LABEL: Record<BgKind, string> = { wave: "Wave", band: "Top band", corners: "Corners", diagonal: "Diagonal", plain: "Plain", blank: "Blank" };
+export const BG_LABEL: Record<BgKind, string> = { wave: "Wave", band: "Top band", corners: "Corners", diagonal: "Diagonal", plain: "Plain", blank: "Blank", spine: "Spine", arch: "Arch", panel: "Panel", dots: "Dots", ribbon: "Ribbon", peaks: "Peaks", tint: "Halo", frame: "Frame", orbit: "Orbit", stripes: "Stripes", chevron: "Chevron", rows: "Rows", rings: "Rings", notebook: "Notebook", blocks: "Blocks" };
 export type CardStyle = {
   bg?: BgKind;          // khali = wave
   cardBg?: string;      // card ka base rang, khali = safed

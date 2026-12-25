@@ -1,6 +1,7 @@
 "use client";
 
 import { useTemplate } from "@/lib/templateBus";
+import { DESIGN_KINDS, STARTERS, drawDesignBg, type Starter } from "@/lib/starterDesigns";
 import type { Template } from "@/lib/orgStore";
 import { FONT as EXTRA_FONT, PHOTO_PLACEHOLDER, bakeBackground, drawExtras, drawFields, fixedOf, inputsOf, textHeight, type Extra, type InputSpec } from "@/lib/orgRender";
 import { TemplatePanel, templatesFor, useCatalog } from "./TemplatePanel";
@@ -338,6 +339,8 @@ export function drawCard(ctx: CanvasRenderingContext2D, details: CardDetails, lo
     drawCover(ctx, loadedImages.background, 0, 0, CARD_WIDTH, CARD_HEIGHT);
   } else if (bgKind === "blank") {
     // khali card: sirf base rang
+  } else if (DESIGN_KINDS.includes(bgKind)) {
+    drawDesignBg(ctx, bgKind, CARD_WIDTH, CARD_HEIGHT, style.primary, style.secondary);
   } else if (horizontal) {
     drawHorizontalBg(ctx, bgKind, grad(0, 0, 1585, 1000, style.primary, style.secondary));
   } else if (bgKind === "wave") {
@@ -537,7 +540,7 @@ export function drawCard(ctx: CanvasRenderingContext2D, details: CardDetails, lo
       ctx.fillStyle = pc(key, style.text);
       ctx.font = `${IT}600 34px ${FF}`;
       ctx.fillText(label, labelX, y);
-      ctx.fillText("-", labelX + labelWidth + 24, y);
+      ctx.fillText(["chevron", "rows", "rings", "notebook", "blocks"].includes(bgKind) ? ":" : "-", labelX + labelWidth + 24, y);
       ctx.font = valueFont;
       ctx.fillText(value, valueX, y);
     });
@@ -581,21 +584,11 @@ type Snap = { layout: LogoLayout; style: CardStyle; extras: Extra[]; shared: Sha
 const sameSnap = (a: Snap, b: Snap) => a.layout === b.layout && a.style === b.style && a.extras === b.extras && a.shared === b.shared && a.background === b.background && a.common === b.common;
 
 // ---- Create Template: taiyar designs aur color themes ----
-type Starter = { id: string; name: string; noLogo?: boolean; style: Partial<CardStyle>; parts?: Partial<Record<PartKey, PartAdj>> };
-const white = { dx: 0, dy: 0, s: 1, color: "#ffffff" };
-const STARTERS: Starter[] = [
-  { id: "violet", name: "Violet Wave", style: {} },
-  { id: "ocean", name: "Ocean Band", style: { bg: "band", primary: "#0a63e0", secondary: "#22b8f0", heading: "#0a4aa6", nameColor: "#0a4aa6", text: "#1a2540" }, parts: { session: white } },
-  { id: "emerald", name: "Emerald Corners", style: { bg: "corners", primary: "#0b8f5a", secondary: "#36c98a", heading: "#0b6b45", nameColor: "#0b6b45", text: "#1d2b25" }, parts: { phone: { dx: -190, dy: 0, s: 1, color: "#1d2b25" } } },
-  { id: "royal", name: "Royal Diagonal", style: { bg: "diagonal", primary: "#7a1230", secondary: "#d6a334", heading: "#7a1230", nameColor: "#7a1230", text: "#2b1d20", font: "georgia" }, parts: { phone: { dx: 0, dy: 24, s: 1, color: "#ffffff" } } },
-  { id: "clean", name: "Clean Plain", style: { bg: "plain", primary: "#111827", secondary: "#6b7280", heading: "#111827", nameColor: "#111827", text: "#1f2937", font: "trebuchet" } },
-  { id: "sunrise", name: "Sunrise Wave", style: { primary: "#ff7a00", secondary: "#ffb020", heading: "#d85a00", nameColor: "#b34700", text: "#2b2118" } },
-  { id: "midnight", name: "Midnight Band", style: { bg: "band", primary: "#0f172a", secondary: "#475569", heading: "#0f172a", nameColor: "#1e293b", text: "#1e293b", font: "verdana" }, parts: { session: white } },
-  { id: "rose", name: "Rose Corners", style: { bg: "corners", primary: "#be185d", secondary: "#f472b6", heading: "#9d174d", nameColor: "#9d174d", text: "#2a1520" }, parts: { phone: { dx: -190, dy: 0, s: 1, color: "#2a1520" } } },
-];
 const BLANK: Starter = { id: "blank", name: "Blank card", noLogo: true, style: { bg: "blank" }, parts: Object.fromEntries(ALL_PARTS.map((k) => [k, { dx: 0, dy: 0, s: 1, hidden: true }])) };
-const startersFor = (o?: "h"): Starter[] => [BLANK, ...STARTERS.map((d) => (o !== "h" ? d : {
-  ...d, parts: d.style.bg === "band" ? { school: white, place: white } : undefined,
+// horizontal card mein header band hota hai, isliye school / city safed
+const wideWhite: PartAdj = { dx: 0, dy: 0, s: 1, color: "#ffffff" };
+const startersFor = (o?: "h"): Starter[] => [BLANK, ...STARTERS.map((d) => (o !== "h" || d.id === "rings" ? d : {
+  ...d, logo: undefined, parts: { school: wideWhite, place: wideWhite, ...(d.parts?.photo ? { photo: d.parts.photo } : {}) },
 }))];
 const THEMES: { name: string; primary: string; secondary: string; heading: string; nameColor: string }[] = [
   { name: "Violet", primary: "#5e19ff", secondary: "#a51eff", heading: "#5e19ff", nameColor: "#4930a0" },
@@ -618,7 +611,7 @@ function StarterThumb({ o, sector, d, active, onPick }: { o?: "h"; sector?: stri
     if (!canvas || !context) return;
     context.save();
     context.scale(canvas.width / CARD_WIDTH, canvas.height / CARD_HEIGHT);
-    drawCard(context, { ...initialDetails, ...sectorOf(sector).sample }, {}, false, { ...(o === "h" ? DEFAULT_LAYOUT_H : DEFAULT_LAYOUT), sector, parts: d.parts, noLogo: d.noLogo }, { ...DEFAULT_STYLE, ...d.style });
+    drawCard(context, { ...initialDetails, ...sectorOf(sector).sample }, {}, false, { ...(o === "h" ? DEFAULT_LAYOUT_H : DEFAULT_LAYOUT), ...d.logo, sector, parts: d.parts, noLogo: d.noLogo }, { ...DEFAULT_STYLE, ...d.style });
     context.restore();
   }, [d, sector, o, CARD_WIDTH, CARD_HEIGHT]);
   return (
@@ -1557,7 +1550,10 @@ export default function IdCardEditor({ onBack, school, schoolName, embedded, tem
   };
   const applyStarter = (d: Starter) => {
     setStyle({ ...DEFAULT_STYLE, ...d.style });
-    setLayout((l) => ({ ...l, parts: d.parts, noLogo: d.noLogo }));
+    setLayout((l) => {
+      const { x, y, r } = d.logo ?? (l.o === "h" ? DEFAULT_LAYOUT_H : DEFAULT_LAYOUT);
+      return { ...l, x, y, r, parts: d.parts, noLogo: d.noLogo };
+    });
     if (d.id === "blank") { setBackground(null); setExtras([]); setEditTpl(null); setTplName(""); }
     setSelEl(null);
     setNotice(`${d.name} design applied.`);
