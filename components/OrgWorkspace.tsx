@@ -19,7 +19,7 @@ const BOX = "border border-[var(--line)] bg-[var(--panel)]";
 function NavItem({ icon: NavIcon, title, active, badge, onClick }: { icon: LucideIcon; title: string; active: boolean; badge?: number; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} aria-pressed={active}
-      className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2f7df4]/60 ${active
+      className={`flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-left lg:w-full lg:gap-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2f7df4]/60 ${active
         ? "bg-[var(--soft)] text-[var(--text)]"
         : "text-[var(--muted)] hover:bg-[var(--soft)]"}`}>
       <NavIcon className={`size-[18px] shrink-0 ${active ? "text-[#2f7df4]" : ""}`} aria-hidden="true" />
@@ -83,15 +83,15 @@ export default function OrgWorkspace({ orgType }: { orgType: string }) {
   return (
     <div className={`${dark ? DARK : LIGHT} min-h-screen bg-[var(--bg)] font-sans text-[var(--text)] lg:grid lg:grid-cols-[232px_minmax(0,1fr)]`}>
       {/* ---------------- left aside (hamesha dikhta hai) ---------------- */}
-      <aside className="flex flex-col gap-4 border-b border-[var(--line)] bg-[var(--panel)] p-4 lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto lg:border-b-0 lg:border-r">
+      <aside className="sticky top-0 z-40 flex min-w-0 flex-col gap-2 border-b border-[var(--line)] bg-[var(--panel)] p-3 lg:gap-4 lg:p-4 lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto lg:border-b-0 lg:border-r">
         <Link href="/mockups" className="flex items-center gap-2 px-1 text-sm text-[var(--muted)] transition-colors hover:text-[var(--text)]"><ArrowLeft className="size-4" /> ID Cards</Link>
 
-        <div className="flex items-center gap-3 border-b border-[var(--line)] px-1 pb-4">
+        <div className="hidden items-center gap-3 border-b border-[var(--line)] px-1 pb-4 lg:flex">
           <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--soft)] text-[#2f7df4]"><Icon className="size-5" aria-hidden="true" /></span>
           <b className="text-sm leading-snug">{type.label}</b>
         </div>
 
-        <nav aria-label="Workspace menu" className="flex flex-col gap-1">
+        <nav aria-label="Workspace menu" className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
           <NavItem icon={Building2} title="Organizations" active={!creating && !ordersView} badge={orgs.length}
             onClick={() => { setOrdersView(false); setCreating(false); setSelId(null); }} />
           <NavItem icon={PencilRuler} title="Create Template" active={creating} badge={templates.length}
@@ -102,17 +102,17 @@ export default function OrgWorkspace({ orgType }: { orgType: string }) {
       </aside>
 
       {/* ---------------- right ---------------- */}
-      <main className="min-w-0 p-4 sm:p-5">
+      <main className="min-w-0 p-2 sm:p-4 lg:p-5">
         {ordersView ? (
           <OrgOrders />
         ) : creating ? (
           // Create Template: pehle wala ID Card Designer, isi panel ke andar. "Save template" se design is organization type me save hota hai
-          <div className="h-[calc(100vh-2.5rem)] min-h-[680px]">
+          <div className="h-[calc(100dvh-8.5rem)] min-h-[560px] lg:h-[calc(100dvh-2.5rem)] lg:min-h-[620px]">
             <IdCardEditor embedded sector={orgType} onSaveTemplate={saveTemplate} templates={templates} onDeleteTemplate={removeTemplate} onBack={() => setCreating(false)} />
           </div>
         ) : selOrg ? (
           // organization par click: wahi ID Card Designer (static + dynamic card), isi panel ke andar, school ka naam bhara hua
-          <div className="h-[calc(100vh-2.5rem)] min-h-[680px]">
+          <div className="h-[calc(100dvh-8.5rem)] min-h-[560px] lg:h-[calc(100dvh-2.5rem)] lg:min-h-[620px]">
             <IdCardEditor key={selOrg.id} embedded sector={orgType} schoolName={selOrg.name} templates={templates} onDeleteTemplate={removeTemplate} onBack={() => setSelId(null)} />
           </div>
         ) : (

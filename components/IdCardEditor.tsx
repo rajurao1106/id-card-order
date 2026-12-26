@@ -4,6 +4,7 @@ import { useTemplate } from "@/lib/templateBus";
 import { DESIGN_KINDS, STARTERS, drawDesignBg, type Starter } from "@/lib/starterDesigns";
 import type { Template } from "@/lib/orgStore";
 import { FONT as EXTRA_FONT, PHOTO_PLACEHOLDER, bakeBackground, drawExtras, drawFields, fixedOf, inputsOf, textHeight, type Extra, type InputSpec } from "@/lib/orgRender";
+import { brightBackground, brightElements } from "@/lib/brightCard";
 import { TemplatePanel, templatesFor, useCatalog } from "./TemplatePanel";
 
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode, createContext, useContext } from "react";
@@ -587,9 +588,9 @@ const sameSnap = (a: Snap, b: Snap) => a.layout === b.layout && a.style === b.st
 const BLANK: Starter = { id: "blank", name: "Blank card", noLogo: true, style: { bg: "blank" }, parts: Object.fromEntries(ALL_PARTS.map((k) => [k, { dx: 0, dy: 0, s: 1, hidden: true }])) };
 // horizontal card mein header band hota hai, isliye school / city safed
 const wideWhite: PartAdj = { dx: 0, dy: 0, s: 1, color: "#ffffff" };
-const startersFor = (o?: "h"): Starter[] => [BLANK, ...STARTERS.map((d) => (o !== "h" || d.id === "rings" ? d : {
+const readyFor = (o?: "h"): Starter[] => STARTERS.map((d) => (o !== "h" || d.id === "rings" ? d : {
   ...d, logo: undefined, parts: { school: wideWhite, place: wideWhite, ...(d.parts?.photo ? { photo: d.parts.photo } : {}) },
-}))];
+}));
 const THEMES: { name: string; primary: string; secondary: string; heading: string; nameColor: string }[] = [
   { name: "Violet", primary: "#5e19ff", secondary: "#a51eff", heading: "#5e19ff", nameColor: "#4930a0" },
   { name: "Blue", primary: "#0a63e0", secondary: "#22b8f0", heading: "#0a4aa6", nameColor: "#0a4aa6" },
@@ -601,6 +602,34 @@ const THEMES: { name: string; primary: string; secondary: string; heading: strin
   { name: "Slate", primary: "#0f172a", secondary: "#475569", heading: "#0f172a", nameColor: "#1e293b" },
 ];
 const LONG_SAMPLE: Partial<Record<keyof CardDetails, string>> = { name: "Abhishek Kumar Sharma Singh", father: "Ramesh Chandra Kumar Sharma", mother: "Sunita Devi Kumari Sharma", address: "Ward No. 12, Near Old Bus Stand, Raipur, Chhattisgarh" };
+
+async function brightParts(style: CardStyle) {
+  const all = brightElements(await QRCode.toDataURL("Bright Future Public School", { margin: 1, width: 500 }));
+  const background = await bakeBackground({ base: brightBackground(), extras: fixedOf(all), style, width: 1000, height: 1585 });
+  return { all, background };
+}
+
+function BrightThumb({ active, onPick }: { active: boolean; onPick: () => void }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    let off = false;
+    void brightParts(DEFAULT_STYLE).then(async ({ all, background }) => {
+      const img = await loadImage(background);
+      const ctx = ref.current?.getContext("2d");
+      if (off || !ctx) return;
+      ctx.setTransform(0.24, 0, 0, 0.24, 0, 0);
+      ctx.drawImage(img, 0, 0, 1000, 1585);
+      drawFields(ctx, inputsOf(all), {}, {}, { placeholder: true });
+    }).catch(() => undefined);
+    return () => { off = true; };
+  }, []);
+  return (
+    <button type="button" onClick={onPick} aria-pressed={active} aria-label="Use Bright Future design" className={`rounded-xl border p-1.5 text-center ${active ? "border-[#8d4bff] bg-[#1d1840]" : "border-[#26283b] hover:border-[#44466a]"}`}>
+      <canvas ref={ref} width={240} height={380} className="mx-auto block h-auto w-full max-w-[110px] rounded-lg" />
+      <span className="mt-1.5 block truncate text-[11px] font-semibold text-[#e4e3f3]">Bright Future</span>
+    </button>
+  );
+}
 
 function StarterThumb({ o, sector, d, active, onPick }: { o?: "h"; sector?: string; d: Starter; active: boolean; onPick: () => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -683,15 +712,19 @@ export default function IdCardEditor({ onBack, school, schoolName, embedded, tem
   // preview mode: default "Static" (flat card, no WebGL render), button se "3D" par switch
   const [view3d, setView3d] = useState(false);
   const [staticZoom, setStaticZoom] = useState(1);
+  // WebGL na chale to 3D button card ko CSS se ghumata hai
+  const [noWebgl, setNoWebgl] = useState(false);
+  const [tilt, setTilt] = useState({ x: 6, y: -24 });
   const [tool, setTool] = useState<ToolKey>("templates");
+  const [listTab, setListTab] = useState<"mine" | "ready">("mine"); // organization screen: template list ka tab
   const view3dRef = useRef(false);
   useEffect(() => {
     view3dRef.current = view3d;
     if (view3d && textureRef.current) textureRef.current.needsUpdate = true;
   }, [view3d]);
-  const zoomInView = () => (view3d ? zoomApiRef.current?.zoomIn() : setStaticZoom((z) => Math.min(3, z * 1.25)));
-  const zoomOutView = () => (view3d ? zoomApiRef.current?.zoomOut() : setStaticZoom((z) => Math.max(0.5, z / 1.25)));
-  const resetPreview = () => (view3d ? zoomApiRef.current?.reset() : setStaticZoom(1));
+  const zoomInView = () => (view3d && !noWebgl ? zoomApiRef.current?.zoomIn() : setStaticZoom((z) => Math.min(3, z * 1.25)));
+  const zoomOutView = () => (view3d && !noWebgl ? zoomApiRef.current?.zoomOut() : setStaticZoom((z) => Math.max(0.5, z / 1.25)));
+  const resetPreview = () => (view3d && !noWebgl ? zoomApiRef.current?.reset() : setStaticZoom(1));
 
   const [shared, setShared] = useState<Shared>(initialOrder ? { school: initialOrder.common.school === initialDetails.school ? "" : initialOrder.common.school, place: initialOrder.common.place === initialDetails.place ? "" : initialOrder.common.place, session: initialOrder.common.session } : { school: schoolName ?? initialDetails.school, place: sendMode ? "" : initialDetails.place, session: initialDetails.session });
   const [draft, setDraft] = useState<Student>(school ? blankSchoolStudent : blankStudent);
@@ -761,6 +794,22 @@ export default function IdCardEditor({ onBack, school, schoolName, embedded, tem
     setBackground(t.background); setCommon({ logo: t.logo, signature: t.signature }); setLayout(t.layout); setStyle(t.style);
     setExtras(t.fields ?? []); setCommonCustom({});
     setActiveTplId(t.id); setSelectedId(null); setError("");
+  };
+  // ready-made design: pichhle template ka background / logo / fields hata kar lagta hai
+  const applyReadyDesign = (d: Starter) => {
+    setBackground(null); setCommon({ logo: null, signature: null }); setExtras([]); setCommonCustom({});
+    setStyle({ ...DEFAULT_STYLE, ...d.style });
+    setLayout((l) => ({ ...(l.o === "h" ? DEFAULT_LAYOUT_H : DEFAULT_LAYOUT), ...d.logo, sector: l.sector, square: l.square, parts: d.parts, noLogo: d.noLogo }));
+    setActiveTplId(`ready:${d.id}`); setSelectedId(null); setError("");
+  };
+  const sendBright = async () => {
+    try {
+      const { all, background: baked } = await brightParts(DEFAULT_STYLE);
+      setBackground(await backgroundForUpload(baked, false)); setCommon({ logo: null, signature: null }); setCommonCustom({});
+      setStyle(DEFAULT_STYLE);
+      setLayout((l) => ({ ...DEFAULT_LAYOUT, sector: l.sector, square: l.square, noLogo: true, parts: BLANK.parts }));
+      setExtras(inputsOf(all)); setActiveTplId("ready:bright"); setSelectedId(null); setError("");
+    } catch { setError("Couldn't load the Bright Future design."); }
   };
   useTemplate((file) => {
     if (!school) setSelectedId(null); // template lagate hi design par wapas
@@ -1103,14 +1152,14 @@ export default function IdCardEditor({ onBack, school, schoolName, embedded, tem
   useEffect(() => {
     const canvas = canvasRef.current;
     const stage = stageRef.current;
-    if (!canvas || !stage) return;
+    if (!view3d || noWebgl || !canvas || !stage) return; // WebGL sirf 3D button dabane par
 
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
     } catch (reason) {
       console.error("Could not initialize the ID card 3D preview.", reason);
-      window.setTimeout(() => setError("3D preview is not available in this browser. You can still edit and download the card."), 0);
+      window.setTimeout(() => setNoWebgl(true), 0);
       return;
     }
 
@@ -1310,10 +1359,11 @@ export default function IdCardEditor({ onBack, school, schoolName, embedded, tem
       back.dispose();
       cardTexture.dispose();
       renderer.dispose();
+      renderer.forceContextLoss(); // browser ka WebGL context turant chhodo
       renderer.domElement.remove();
       textureRef.current = null;
     };
-  }, [horizontal, squareCorners, CARD_WIDTH, CARD_HEIGHT]);
+  }, [view3d, noWebgl, horizontal, squareCorners, CARD_WIDTH, CARD_HEIGHT]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -1323,7 +1373,7 @@ export default function IdCardEditor({ onBack, school, schoolName, embedded, tem
       return;
     }
     drawCard(context, details, loadedImages, false, viewLayout, viewStyle);
-    if (viewFields.length) drawFields(context, viewFields, fieldValues, fieldImages, { placeholder: Boolean(school) && !selectedId });
+    if (viewFields.length) drawFields(context, viewFields, fieldValues, fieldImages, { placeholder: Boolean(school || sendMode) && !selectedId });
     if (textureRef.current) textureRef.current.needsUpdate = true;
   }, [details, images, loadedImages, viewLayout, viewStyle, viewFields, fieldValues, fieldImages, school, selectedId]);
 
@@ -1557,6 +1607,15 @@ export default function IdCardEditor({ onBack, school, schoolName, embedded, tem
     if (d.id === "blank") { setBackground(null); setExtras([]); setEditTpl(null); setTplName(""); }
     setSelEl(null);
     setNotice(`${d.name} design applied.`);
+  };
+  // Bright Future: background + editable elements; "Save template" ke baad My templates mein aata hai
+  const applyBright = async () => {
+    const qr = await QRCode.toDataURL("Bright Future Public School", { margin: 1, width: 500 });
+    setStyle(DEFAULT_STYLE);
+    setLayout((l) => ({ ...DEFAULT_LAYOUT, sector: l.sector, square: l.square, noLogo: true, parts: BLANK.parts }));
+    setBackground(brightBackground()); setExtras(brightElements(qr)); setCommon({ logo: null, signature: null });
+    setEditTpl(null); setTplName("Bright Future"); setSelEl(null); setError("");
+    setNotice("Bright Future loaded. Edit any element, then click Save template.");
   };
   const updateStyle = <K extends keyof CardStyle>(key: K, value: CardStyle[K]) => setStyle((current) => ({ ...current, [key]: value }));
 
@@ -2001,7 +2060,7 @@ export default function IdCardEditor({ onBack, school, schoolName, embedded, tem
 
   return (
     <section className={embedded ? "relative flex h-full flex-col overflow-hidden rounded-3xl border border-[#26283b] bg-[#090a14] text-[#f5f4ff]" : "fixed inset-0 z-[60] flex flex-col bg-[#090a14] text-[#f5f4ff]"} aria-label={school ? "ID card student details" : "ID card designer"}>
-      <header className="flex h-[68px] shrink-0 items-center justify-between gap-2 border-b border-[#26283b] bg-[#0e101c]/95 px-3 sm:px-5">
+      <header className="flex min-h-[68px] shrink-0 flex-wrap items-center justify-between gap-2 py-2 border-b border-[#26283b] bg-[#0e101c]/95 px-3 sm:px-5">
         <div className="flex items-center gap-3">
           {!school && (
             <button type="button" onClick={() => { if (designMode && isDirty() && !window.confirm("Leave without saving your changes?")) return; onBack(); }} aria-label="Back to products" className="grid size-9 place-items-center rounded-full border border-[#34364a] bg-[#171927] text-[#ececf7] hover:bg-[#24263a]">
@@ -2020,7 +2079,7 @@ export default function IdCardEditor({ onBack, school, schoolName, embedded, tem
             ))}
           </div>
         )}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           {school && !locked && (
             <label className={headerButton}>
               <FileSpreadsheet aria-hidden="true" className="size-4 text-[#c9a8ff]" />
@@ -2063,7 +2122,7 @@ export default function IdCardEditor({ onBack, school, schoolName, embedded, tem
               </a>}
               {!onSaveTemplate && <button type="button" onClick={() => setSendOpen(true)} className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#5e19ff] to-[#a51eff] px-3.5 py-2 text-xs font-semibold text-white hover:brightness-110 sm:text-sm">
                 <Send aria-hidden="true" className="size-4" />
-                Send to customer
+                <span className="sm:hidden">Send</span><span className="hidden sm:inline">Send to customer</span>
               </button>}
             </>
           )}
@@ -2095,7 +2154,7 @@ export default function IdCardEditor({ onBack, school, schoolName, embedded, tem
         </div>
       </header>
 
-      <div className={studio ? "flex min-h-0 flex-1 flex-col overflow-y-auto lg:grid lg:grid-cols-[76px_260px_minmax(0,1fr)_260px] lg:grid-rows-1 lg:overflow-hidden" : `grid min-h-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)_auto] md:grid-rows-1 ${onSaveTemplate || sendMode ? "md:grid-cols-[minmax(0,1fr)_360px]" : "md:grid-cols-[260px_minmax(0,1fr)_360px]"}`}>
+      <div className={studio ? "flex min-h-0 flex-1 flex-col overflow-y-auto lg:grid lg:grid-cols-[76px_260px_minmax(0,1fr)_260px] lg:grid-rows-1 lg:overflow-hidden" : `${sendMode ? "flex min-h-0 flex-1 flex-col overflow-y-auto md:grid md:grid-cols-[220px_minmax(0,1fr)_240px] md:grid-rows-1 md:overflow-hidden lg:grid-cols-[260px_minmax(0,1fr)_300px]" : `grid min-h-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)_auto] md:grid-rows-1 ${onSaveTemplate ? "md:grid-cols-[minmax(0,1fr)_360px]" : "md:grid-cols-[260px_minmax(0,1fr)_360px]"}`}`}>
         {studio && (
           <nav aria-label="Editor tools" className="flex shrink-0 gap-1 overflow-x-auto border-b border-[#26283b] bg-[#10121f] p-1.5 lg:order-1 lg:min-h-0 lg:flex-col lg:overflow-y-auto lg:border-b-0 lg:border-r">
             {TOOLS.map(([key, label, Icon]) => (
@@ -2104,6 +2163,54 @@ export default function IdCardEditor({ onBack, school, schoolName, embedded, tem
               </button>
             ))}
           </nav>
+        )}
+        {sendMode && (
+          <aside aria-label="Templates" className="order-2 min-w-0 shrink-0 border-b border-[#26283b] bg-[#10121f] p-3 md:order-none md:min-h-0 md:shrink md:overflow-y-auto md:border-b-0 md:border-r">
+              <div role="tablist" aria-label="Templates" className="mb-3 grid grid-cols-2 gap-1 rounded-xl bg-[#171927] p-1">
+                {([["mine", `My templates (${templates?.length ?? 0})`], ["ready", "Ready-made"]] as const).map(([id, label]) => (
+                  <button key={id} type="button" role="tab" aria-selected={listTab === id} onClick={() => setListTab(id)} className={`min-h-10 rounded-lg px-1 text-[11px] font-semibold ${listTab === id ? "bg-[#661cff] text-white" : "text-[#b8b9cc] hover:bg-[#24263a]"}`}>{label}</button>
+                ))}
+              </div>
+              {listTab === "mine" && (<>
+              {!templates?.length ? (
+                <p className="rounded-xl border border-[#34364a] bg-[#171927] p-3 text-[11px] leading-relaxed text-[#9699af]">No templates yet. Use <b className="text-[#f1f0fa]">Create Template</b>.</p>
+              ) : (
+                <div className="flex snap-x gap-3 overflow-x-auto pb-1 [&>*]:w-32 [&>*]:shrink-0 [&>*]:snap-start md:grid md:grid-cols-2 md:overflow-visible md:[&>*]:w-auto">
+                  {templates.map((t) => (
+                    <div key={t.id} className="relative">
+                    <button type="button" aria-pressed={activeTplId === t.id} onClick={() => applyOrgTemplate(t)}
+                      className={`w-full rounded-xl border p-2 text-center transition ${activeTplId === t.id ? "border-[#8d4bff] bg-[#24263a]" : "border-[#34364a] bg-[#171927] hover:bg-[#24263a]"}`}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={t.thumb} alt="" className="mx-auto h-auto w-[108px] rounded-lg" />
+                      <span className="mt-1.5 block truncate text-[11px] font-semibold text-[#f1f0fa]">{t.name}</span>
+                    </button>
+                    {onDeleteTemplate && (
+                      <button type="button" aria-label={`Delete ${t.name}`} title="Delete template"
+                        onClick={() => {
+                          if (!window.confirm(`"${t.name}" — delete this template?`)) return;
+                          onDeleteTemplate(t.id);
+                          if (activeTplId === t.id) { setBackground(null); setCommon({ logo: null, signature: null }); setLayout((l) => ({ ...(horizontal ? DEFAULT_LAYOUT_H : DEFAULT_LAYOUT), square: l.square })); setStyle(DEFAULT_STYLE); setActiveTplId(null); }
+                        }}
+                        className="absolute right-1.5 top-1.5 grid size-7 place-items-center rounded-lg border border-red-900/70 bg-[#171927] text-red-300 hover:bg-red-950">
+                        <Trash2 aria-hidden="true" className="size-3.5" />
+                      </button>
+                    )}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {background && <button type="button" onClick={() => { setBackground(null); setCommon({ logo: null, signature: null }); setLayout((l) => ({ ...(horizontal ? DEFAULT_LAYOUT_H : DEFAULT_LAYOUT), square: l.square })); setStyle(DEFAULT_STYLE); setActiveTplId(null); }} className="mt-3 w-full rounded-xl border border-[#34364a] bg-[#171927] px-3 py-2.5 text-xs font-semibold text-[#d8d9eb] hover:bg-[#24263a]">Remove template</button>}
+
+              </>)}
+              {listTab === "ready" && (
+              <div className="flex snap-x gap-3 overflow-x-auto pb-1 [&>*]:w-32 [&>*]:shrink-0 [&>*]:snap-start md:grid md:grid-cols-2 md:overflow-visible md:[&>*]:w-auto">
+                <BrightThumb active={activeTplId === "ready:bright"} onPick={() => void sendBright()} />
+                {readyFor(layout.o).map((d) => (
+                  <StarterThumb o={layout.o} sector={sector} key={d.id} d={d} onPick={() => applyReadyDesign(d)} active={activeTplId === `ready:${d.id}`} />
+                ))}
+              </div>
+              )}
+          </aside>
         )}
         {!onSaveTemplate && !sendMode && (
         <aside className={`flex min-h-0 flex-col border-b border-[#26283b] bg-[#10121f] md:max-h-none md:border-b-0 md:border-r ${showTemplates ? "max-h-[40vh]" : "max-h-[26vh]"}`}>
@@ -2185,8 +2292,8 @@ export default function IdCardEditor({ onBack, school, schoolName, embedded, tem
         </aside>
         )}
 
-        <div className={studio ? "relative order-2 min-h-[60vh] shrink-0 overflow-hidden bg-[#0d0f1c] bg-[radial-gradient(#2a2d45_1px,transparent_1px)] [background-size:18px_18px] lg:order-3 lg:min-h-0" : "relative min-h-[34vh] overflow-hidden bg-[radial-gradient(ellipse_at_50%_42%,#24253b_0%,#11131f_55%,#080912_100%)] md:min-h-0"}>
-          <div ref={stageRef} className={`absolute inset-0 touch-none ${view3d ? "" : "hidden"} [&>canvas]:block [&>canvas]:size-full [&>canvas]:cursor-grab [&>canvas]:active:cursor-grabbing`} />
+        <div className={studio ? "relative order-2 min-h-[60vh] shrink-0 overflow-hidden bg-[#0d0f1c] bg-[radial-gradient(#2a2d45_1px,transparent_1px)] [background-size:18px_18px] lg:order-3 lg:min-h-0" : sendMode ? "relative order-1 h-[60vh] min-h-[420px] shrink-0 overflow-hidden bg-[#0d0f1c] md:order-none md:h-auto md:min-h-0 md:shrink" : "relative min-h-[34vh] overflow-hidden bg-[radial-gradient(ellipse_at_50%_42%,#24253b_0%,#11131f_55%,#080912_100%)] md:min-h-0"}>
+          <div ref={stageRef} className={`absolute inset-0 touch-none ${view3d && !noWebgl ? "" : "hidden"} [&>canvas]:block [&>canvas]:size-full [&>canvas]:cursor-grab [&>canvas]:active:cursor-grabbing`} />
 
           {/* Static (default) / 3D toggle */}
           <div role="group" aria-label="Preview mode" className="absolute left-1/2 top-3 z-10 flex -translate-x-1/2 gap-1 rounded-full border border-[#34364a] bg-[#171927]/90 p-1 backdrop-blur">
@@ -2198,8 +2305,9 @@ export default function IdCardEditor({ onBack, school, schoolName, embedded, tem
           </div>
 
           {/* Static view: wahi 2D card canvas seedha dikhta hai (3D band) */}
-          <div ref={previewRef} className={`absolute inset-x-4 bottom-14 top-14 md:bottom-16 md:top-16 ${view3d ? "hidden" : "block"}`}>
-            <canvas ref={canvasRef} width={CARD_WIDTH} height={CARD_HEIGHT} onDoubleClick={() => setStaticZoom(1)} onPointerDown={() => setSelEl(null)} aria-label="ID card preview" style={{ transform: `scale(${staticZoom})`, transition: "transform 0.15s ease-out" }} className="size-full object-contain drop-shadow-[0_22px_40px_rgba(0,0,0,0.55)]" />
+          <div ref={previewRef} className={`absolute inset-x-4 bottom-14 top-14 md:bottom-16 md:top-16 ${view3d && !noWebgl ? "hidden" : "block"}`}>
+            <canvas ref={canvasRef} width={CARD_WIDTH} height={CARD_HEIGHT} onDoubleClick={() => { setStaticZoom(1); setTilt({ x: 6, y: -24 }); }} onPointerDown={(e) => { setSelEl(null); if (view3d && noWebgl) e.currentTarget.setPointerCapture(e.pointerId); }}
+              onPointerMove={(e) => { if (!view3d || !noWebgl || !e.currentTarget.hasPointerCapture(e.pointerId)) return; const { movementX: dx, movementY: dy } = e; setTilt((t) => ({ x: Math.max(-30, Math.min(30, t.x - dy * 0.4)), y: Math.max(-55, Math.min(55, t.y + dx * 0.4)) })); }} aria-label="ID card preview" style={{ transform: view3d && noWebgl ? `perspective(1100px) rotateX(${tilt.x}deg) rotateY(${tilt.y}deg) scale(${staticZoom * 0.92})` : `scale(${staticZoom})`, transition: "transform 0.15s ease-out" }} className={`${view3d && noWebgl ? "touch-none cursor-grab " : ""}size-full object-contain drop-shadow-[0_22px_40px_rgba(0,0,0,0.55)]`} />
             {designMode && !view3d && view.s > 0 && (
               <div className="pointer-events-none absolute inset-0 overflow-hidden">
                 {showGuides && <div className="pointer-events-none absolute rounded-lg border border-dashed border-[#ffb020]/60" style={{ left: view.left + SAFE_MARGIN * view.s, top: view.top + SAFE_MARGIN * view.s, width: (CARD_WIDTH - 2 * SAFE_MARGIN) * view.s, height: (CARD_HEIGHT - 2 * SAFE_MARGIN) * view.s }} />}
@@ -2273,17 +2381,17 @@ export default function IdCardEditor({ onBack, school, schoolName, embedded, tem
             )}
           </div>
 
-          <p className="pointer-events-none absolute bottom-4 left-4 max-w-[52%] text-[11px] text-[#9699af] sm:max-w-none">{view3d ? "Drag to rotate · Scroll / pinch to zoom · Double-click to reset" : designMode ? "Drag to move · Double-click to edit text" : "Double-click to reset"}</p>
+          <p className="pointer-events-none absolute bottom-4 left-4 max-w-[52%] text-[11px] text-[#9699af] sm:max-w-none">{view3d ? (noWebgl ? "Drag to tilt · Double-click to reset" : "Drag to rotate · Scroll / pinch to zoom · Double-click to reset") : designMode ? "Drag to move · Double-click to edit text" : "Double-click to reset"}</p>
           <div className="absolute bottom-4 right-4 flex items-center gap-1.5">
             <button type="button" onClick={zoomOutView} aria-label="Zoom out" className="grid size-9 place-items-center rounded-full border border-[#34364a] bg-[#171927] text-[#ececf7] hover:bg-[#24263a]"><ZoomOut aria-hidden="true" className="size-4" /></button>
             <button type="button" onClick={resetPreview} aria-label="Reset view" className="grid size-9 place-items-center rounded-full border border-[#34364a] bg-[#171927] text-[#ececf7] hover:bg-[#24263a]"><RotateCcw aria-hidden="true" className="size-4" /></button>
-            {!view3d && <span className="min-w-10 text-center text-xs font-semibold tabular-nums">{Math.round(staticZoom * 100)}%</span>}
+            {(!view3d || noWebgl) && <span className="min-w-10 text-center text-xs font-semibold tabular-nums">{Math.round(staticZoom * 100)}%</span>}
               <button type="button" onClick={zoomInView} aria-label="Zoom in" className="grid size-9 place-items-center rounded-full border border-[#34364a] bg-[#171927] text-[#ececf7] hover:bg-[#24263a]"><ZoomIn aria-hidden="true" className="size-4" /></button>
           </div>
         </div>
 
         <ToolContext.Provider value={studio ? tool : null}>
-        <aside className={studio ? "order-3 shrink-0 border-t border-[#26283b] bg-[#10121f] p-4 md:p-5 lg:order-2 lg:min-h-0 lg:overflow-y-auto lg:border-r lg:border-t-0" : "max-h-[40vh] min-h-0 overflow-y-auto border-t border-[#26283b] bg-[#10121f] p-4 md:max-h-none md:border-l md:border-t-0 md:p-5"}>
+        <aside className={studio ? "order-3 shrink-0 border-t border-[#26283b] bg-[#10121f] p-4 md:p-5 lg:order-2 lg:min-h-0 lg:overflow-y-auto lg:border-r lg:border-t-0" : sendMode ? "order-3 shrink-0 border-t border-[#26283b] bg-[#10121f] p-4 md:order-none md:min-h-0 md:shrink md:overflow-y-auto md:border-l md:border-t-0" : "max-h-[40vh] min-h-0 overflow-y-auto border-t border-[#26283b] bg-[#10121f] p-4 md:max-h-none md:border-l md:border-t-0 md:p-5"}>
           {school ? (
             <>
               <div className="mb-4">
@@ -2430,39 +2538,6 @@ export default function IdCardEditor({ onBack, school, schoolName, embedded, tem
           ) : sendMode ? (
             /* organization panel: Create Template se bane templates, chunne ke baad businessman Send karta hai */
             <>
-              <div className="mb-3">
-                <h2 className="flex items-center gap-2 text-sm font-bold"><LayoutTemplate aria-hidden="true" className="size-4 text-[#c9a8ff]" /> Templates ({templates?.length ?? 0})</h2>
-                <p className="mt-1 text-[11px] leading-relaxed text-[#9699af]">Select a template, then click Send.</p>
-              </div>
-              {!templates?.length ? (
-                <p className="rounded-xl border border-[#34364a] bg-[#171927] p-3 text-[11px] leading-relaxed text-[#9699af]">No templates yet. Use <b className="text-[#f1f0fa]">Create Template</b>.</p>
-              ) : (
-                <div className="grid grid-cols-2 gap-3">
-                  {templates.map((t) => (
-                    <div key={t.id} className="relative">
-                    <button type="button" aria-pressed={activeTplId === t.id} onClick={() => applyOrgTemplate(t)}
-                      className={`w-full rounded-xl border p-2 text-center transition ${activeTplId === t.id ? "border-[#8d4bff] bg-[#24263a]" : "border-[#34364a] bg-[#171927] hover:bg-[#24263a]"}`}>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={t.thumb} alt="" className="mx-auto h-auto w-[108px] rounded-lg" />
-                      <span className="mt-1.5 block truncate text-[11px] font-semibold text-[#f1f0fa]">{t.name}</span>
-                    </button>
-                    {onDeleteTemplate && (
-                      <button type="button" aria-label={`Delete ${t.name}`} title="Delete template"
-                        onClick={() => {
-                          if (!window.confirm(`"${t.name}" — delete this template?`)) return;
-                          onDeleteTemplate(t.id);
-                          if (activeTplId === t.id) { setBackground(null); setCommon({ logo: null, signature: null }); setLayout((l) => ({ ...(horizontal ? DEFAULT_LAYOUT_H : DEFAULT_LAYOUT), square: l.square })); setStyle(DEFAULT_STYLE); setActiveTplId(null); }
-                        }}
-                        className="absolute right-1.5 top-1.5 grid size-7 place-items-center rounded-lg border border-red-900/70 bg-[#171927] text-red-300 hover:bg-red-950">
-                        <Trash2 aria-hidden="true" className="size-3.5" />
-                      </button>
-                    )}
-                    </div>
-                  ))}
-                </div>
-              )}
-              {background && <button type="button" onClick={() => { setBackground(null); setCommon({ logo: null, signature: null }); setLayout((l) => ({ ...(horizontal ? DEFAULT_LAYOUT_H : DEFAULT_LAYOUT), square: l.square })); setStyle(DEFAULT_STYLE); setActiveTplId(null); }} className="mt-3 w-full rounded-xl border border-[#34364a] bg-[#171927] px-3 py-2.5 text-xs font-semibold text-[#d8d9eb] hover:bg-[#24263a]">Remove template</button>}
-
               <h3 className={sectionTitle}>Card details</h3>
               <div className="grid gap-2.5">
                 {([["place", "City / location"], ["session", "Session / year"]] as const).map(([key, label]) => (
@@ -2492,11 +2567,10 @@ export default function IdCardEditor({ onBack, school, schoolName, embedded, tem
                 {onSaveTemplate && (
                   <>
                     <PanelSection icon={<LayoutTemplate aria-hidden="true" className="size-4" />} title="Saved templates" defaultOpen>
-                      {!templates?.length ? (
-                        <p className="text-[11px] leading-relaxed text-[#9699af]">No saved templates.</p>
-                      ) : (
                         <div className="grid grid-cols-2 gap-2">
-                          {templates.map((t) => (
+                          <StarterThumb o={layout.o} sector={sector} d={BLANK} onPick={() => applyStarter(BLANK)} active={style.bg === "blank" && !editTpl} />
+                          <BrightThumb active={false} onPick={() => void applyBright()} />
+                          {templates?.map((t) => (
                             <div key={t.id} className="relative">
                               <button type="button" onClick={() => editSavedTemplate(t)} title={`${t.name} — edit`} className={`w-full rounded-xl border bg-[#171927] p-2 text-center hover:border-[#8d4bff] ${editTpl?.id === t.id ? "border-[#8d4bff]" : "border-[#34364a]"}`}>
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -2513,11 +2587,9 @@ export default function IdCardEditor({ onBack, school, schoolName, embedded, tem
                             </div>
                           ))}
                         </div>
-                      )}
                     </PanelSection>
 
-                    <PanelSection icon={<Palette aria-hidden="true" className="size-4" />} title="Start from a design" defaultOpen>
-
+                    <PanelSection icon={<Palette aria-hidden="true" className="size-4" />} title="Card shape" defaultOpen>
                       <div className="mb-3 grid grid-cols-2 gap-2 md:hidden" role="group" aria-label="Card orientation">
                         {([["Vertical", undefined], ["Horizontal", "h"]] as const).map(([label, o]) => (
                           <button key={label} type="button" aria-pressed={layout.o === o} onClick={() => setOrientation(o)} className={`rounded-xl border px-3 py-2 text-[11px] font-semibold ${layout.o === o ? "border-[#8d4bff] bg-[#1d1840] text-white" : "border-[#34364a] bg-[#171927] text-[#c9cade]"}`}>{label}</button>
@@ -2526,11 +2598,6 @@ export default function IdCardEditor({ onBack, school, schoolName, embedded, tem
                       <div className="mb-3 grid grid-cols-2 gap-2" role="group" aria-label="Card corners">
                         {([["Round corners", false], ["Sharp corners", true]] as const).map(([label, sq]) => (
                           <button key={label} type="button" aria-pressed={Boolean(layout.square) === sq} onClick={() => setLayout((l) => ({ ...l, square: sq }))} className={`rounded-xl border px-3 py-2 text-[11px] font-semibold ${Boolean(layout.square) === sq ? "border-[#8d4bff] bg-[#1d1840] text-white" : "border-[#34364a] bg-[#171927] text-[#c9cade]"}`}>{label}</button>
-                        ))}
-                      </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        {startersFor(layout.o).map((d) => (
-                          <StarterThumb o={layout.o} sector={sector} key={d.id} d={d} onPick={() => applyStarter(d)} active={(style.bg ?? "wave") === (d.style.bg ?? "wave") && style.primary === (d.style.primary ?? DEFAULT_STYLE.primary) && style.secondary === (d.style.secondary ?? DEFAULT_STYLE.secondary)} />
                         ))}
                       </div>
                     </PanelSection>
@@ -2746,9 +2813,9 @@ export default function IdCardEditor({ onBack, school, schoolName, embedded, tem
 const STATUS_SHORT: Record<OrderStatus, string> = { awaiting: "Reopen for customer", submitted: "Data received", printing: "Printing", delivered: "Delivered" };
 
 /* collapsible section used in the "Design card" panel */
-const TOOLS = [["templates", "Templates", Palette], ["background", "Background", Upload], ["elements", "Elements", MousePointer2], ["text", "Text", TypeIcon], ["colors", "Colors", Paintbrush], ["logo", "Logo", ImagePlus], ["layers", "Layers", Layers], ["saved", "Saved", LayoutTemplate]] as const;
+const TOOLS = [["templates", "Templates", Palette], ["background", "Background", Upload], ["elements", "Elements", MousePointer2], ["text", "Text", TypeIcon], ["colors", "Colors", Paintbrush], ["logo", "Logo", ImagePlus], ["layers", "Layers", Layers]] as const;
 type ToolKey = (typeof TOOLS)[number][0];
-const SECTION_TOOL: Record<string, ToolKey> = { "Start from a design": "templates", "Background design": "background", "Card elements": "elements", "Card text": "text", "Font & text style": "text", Colors: "colors", "Logo & signature": "logo", Layers: "layers", "Saved templates": "saved" };
+const SECTION_TOOL: Record<string, ToolKey> = { "Card shape": "templates", "Background design": "background", "Card elements": "elements", "Card text": "text", "Font & text style": "text", Colors: "colors", "Logo & signature": "logo", Layers: "layers", "Saved templates": "templates" };
 const ToolContext = createContext<ToolKey | null>(null);
 
 function PanelSection({ icon, title, defaultOpen = false, forceOpen = false, children }: { icon: ReactNode; title: string; defaultOpen?: boolean; forceOpen?: boolean; children: ReactNode }) {

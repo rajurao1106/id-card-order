@@ -23,6 +23,8 @@ export default function OrdersDashboard() {
   const [error, setError] = useState("");
   const [open, setOpen] = useState<OrderWithStudents | null>(null);
   const [busy, setBusy] = useState("");
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<OrderStatus | "all">("all");
   const [note, setNote] = useState("");
   const [preview, setPreview] = useState<{ id: string; url: string } | null>(null);
 
@@ -123,11 +125,11 @@ export default function OrdersDashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8faff] text-[#0b1f4d]">
-      <header className="border-b border-[#e3e9f7] bg-white">
+    <div className="min-h-full rounded-2xl bg-[var(--soft)] text-[var(--text)]">
+      <header className="border-b border-[var(--line)] bg-[var(--panel)]">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4">
-          <Link href="/" className="text-2xl font-extrabold tracking-tight">Solvit<span className="text-[#ff7a00]">Up</span> <span className="text-sm font-semibold text-[#5b6b94]">· ID card orders</span></Link>
-          <button type="button" onClick={() => void load()} className="flex items-center gap-2 rounded-full border border-[#d9e2f7] px-4 py-2 text-sm font-semibold"><RefreshCw className="size-4" /> Refresh</button>
+          <Link href="/" className="text-2xl font-extrabold tracking-tight">Solvit<span className="text-[#ff7a00]">Up</span> <span className="text-sm font-semibold text-[var(--muted)]">· ID card orders</span></Link>
+          <button type="button" onClick={() => void load()} className="flex items-center gap-2 rounded-full border border-[var(--line)] px-4 py-2 text-sm font-semibold"><RefreshCw className="size-4" /> Refresh</button>
         </div>
       </header>
 
@@ -137,12 +139,12 @@ export default function OrdersDashboard() {
 
         {open ? (
           <section>
-            <button type="button" onClick={() => setOpen(null)} className="mb-4 flex items-center gap-2 text-sm font-semibold text-[#0a63e0]"><ArrowLeft className="size-4" /> All orders</button>
-            <div className="rounded-3xl border border-[#e3e9f7] bg-white p-5">
+            <button type="button" onClick={() => setOpen(null)} className="mb-4 flex items-center gap-2 text-sm font-semibold text-[#4c8dff]"><ArrowLeft className="size-4" /> All orders</button>
+            <div className="rounded-3xl border border-[var(--line)] bg-[var(--panel)] p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h1 className="text-2xl font-extrabold">{open.label}</h1>
-                  <p className="text-sm text-[#5b6b94]">{open.students.length} students · created {when(open.createdAt)}{open.submittedAt ? ` · submitted ${when(open.submittedAt)}` : ""}</p>
+                  <p className="text-sm text-[var(--muted)]">{open.students.length} students · created {when(open.createdAt)}{open.submittedAt ? ` · submitted ${when(open.submittedAt)}` : ""}</p>
                 </div>
                 <span className={`rounded-full px-3 py-1 text-xs font-bold ${BADGE[open.status]}`}>{STATUS_LABEL[open.status]}</span>
               </div>
@@ -154,16 +156,16 @@ export default function OrdersDashboard() {
                 <button type="button" onClick={() => void pdf()} disabled={!open.students.length || busy === "pdf"} className="flex items-center gap-2 rounded-full bg-[#0a63e0] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
                   {busy === "pdf" ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />} Download PDF
                 </button>
-                <button type="button" onClick={excel} disabled={!open.students.length} className="flex items-center gap-2 rounded-full border border-[#d9e2f7] px-5 py-2.5 text-sm font-semibold disabled:opacity-50"><FileSpreadsheet className="size-4" /> Download Excel</button>
-                <button type="button" onClick={() => void copyLink(open.id)} className="flex items-center gap-2 rounded-full border border-[#d9e2f7] px-5 py-2.5 text-sm font-semibold"><Copy className="size-4" /> Customer link</button>
+                <button type="button" onClick={excel} disabled={!open.students.length} className="flex items-center gap-2 rounded-full border border-[var(--line)] px-5 py-2.5 text-sm font-semibold disabled:opacity-50"><FileSpreadsheet className="size-4" /> Download Excel</button>
+                <button type="button" onClick={() => void copyLink(open.id)} className="flex items-center gap-2 rounded-full border border-[var(--line)] px-5 py-2.5 text-sm font-semibold"><Copy className="size-4" /> Customer link</button>
               </div>
 
               <div className="mt-5">
-                <p className="mb-2 text-xs font-bold uppercase tracking-widest text-[#5b6b94]">Update status</p>
+                <p className="mb-2 text-xs font-bold uppercase tracking-widest text-[var(--muted)]">Update status</p>
                 <div className="flex flex-wrap gap-2">
                   {STATUSES.map((s) => (
                     <button key={s} type="button" disabled={busy === "status" || open.status === s || (open.status === "awaiting" && s !== "submitted" && !open.students.length)} onClick={() => void setStatus(s)}
-                      className={`rounded-full border px-4 py-2 text-sm font-semibold disabled:opacity-60 ${open.status === s ? "border-[#0a63e0] bg-[#eef3ff] text-[#0a63e0]" : "border-[#d9e2f7]"}`}>
+                      className={`rounded-full border px-4 py-2 text-sm font-semibold disabled:opacity-60 ${open.status === s ? "border-[#0a63e0] bg-[var(--soft)] text-[#4c8dff]" : "border-[var(--line)]"}`}>
                       {s === "awaiting" ? "Reopen for customer" : s === "submitted" ? "Data received" : s === "printing" ? "Printing" : "Delivered"}
                     </button>
                   ))}
@@ -172,39 +174,45 @@ export default function OrdersDashboard() {
 
               {preview && (
                 <figure className="mt-6">
-                  <figcaption className="mb-2 text-xs font-bold uppercase tracking-widest text-[#5b6b94]">Print preview</figcaption>
+                  <figcaption className="mb-2 text-xs font-bold uppercase tracking-widest text-[var(--muted)]">Print preview</figcaption>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={preview.url} alt="Selected student's ID card" className="max-h-[420px] max-w-full rounded-xl border border-[#e3e9f7] shadow" />
+                  <img src={preview.url} alt="Selected student's ID card" className="max-h-[420px] max-w-full rounded-xl border border-[var(--line)] shadow" />
                 </figure>
               )}
 
               <div className="mt-6 overflow-x-auto">
                 <table className="w-full min-w-[640px] text-left text-sm">
-                  <thead className="text-xs uppercase tracking-wider text-[#5b6b94]"><tr><th className="py-2 pr-3">Photo</th>{columns.map((c, i) => <th key={i} className="pr-4">{c.title}</th>)}</tr></thead>
+                  <thead className="text-xs uppercase tracking-wider text-[var(--muted)]"><tr><th className="py-2 pr-3">Photo</th>{columns.map((c, i) => <th key={i} className="pr-4">{c.title}</th>)}</tr></thead>
                   <tbody>
                     {open.students.map((s) => (
-                      <tr key={s.id} onClick={() => void showCard(open, s.id)} className={`cursor-pointer border-t border-[#eef2fb] hover:bg-[#f8faff] ${preview?.id === s.id ? "bg-[#eef3ff]" : ""}`}>
-                        <td className="py-2 pr-3">{photoOf(s) ? <img src={photoOf(s)} alt="" className="size-10 rounded-lg object-cover" /> : <span className="grid size-10 place-items-center rounded-lg bg-[#f1f4fb] text-xs text-[#94a3c4]">—</span>}</td>
+                      <tr key={s.id} onClick={() => void showCard(open, s.id)} className={`cursor-pointer border-t border-[var(--line)] hover:bg-[var(--soft)] ${preview?.id === s.id ? "bg-[var(--soft)]" : ""}`}>
+                        <td className="py-2 pr-3">{photoOf(s) ? <img src={photoOf(s)} alt="" className="size-10 rounded-lg object-cover" /> : <span className="grid size-10 place-items-center rounded-lg bg-[var(--soft)] text-xs text-[var(--muted)]">—</span>}</td>
                         {columns.map((c, i) => <td key={i} className={`pr-4 ${i === 0 ? "font-semibold" : ""}`}>{c.value(s)}</td>)}
                       </tr>
                     ))}
                   </tbody>
                 </table>
-                {!open.students.length && <p className="py-8 text-center text-[#5b6b94]">No students added yet.</p>}
+                {!open.students.length && <p className="py-8 text-center text-[var(--muted)]">No students added yet.</p>}
               </div>
             </div>
           </section>
         ) : (
           <section>
             <h1 className="text-2xl font-extrabold">ID card orders</h1>
-            <p className="mt-1 text-sm text-[#5b6b94]">{role === "admin" ? "All orders" : "Your demo orders"}</p>
-            {orders === null && <p className="py-16 text-center text-[#5b6b94]">Loading…</p>}
-            {orders && !orders.length && !error && <p className="py-16 text-center text-[#5b6b94]">No orders yet.</p>}
-            <ul className="mt-4 grid gap-3">
-              {orders?.map((o) => (
+            <p className="mt-1 text-sm text-[var(--muted)]">{role === "admin" ? "All orders" : "Your demo orders"}</p>
+            {orders === null && <p className="py-16 text-center text-[var(--muted)]">Loading…</p>}
+            {orders && !orders.length && !error && <p className="py-16 text-center text-[var(--muted)]">No orders yet.</p>}
+            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name" aria-label="Search orders by name" className="mt-4 w-full rounded-xl border border-[var(--line)] bg-[var(--panel)] px-4 py-3 text-base outline-none focus:border-[#0a63e0]" />
+            <div className="mt-3 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Filter by status">
+              {(["all", ...STATUSES] as const).map((st) => (
+                <button key={st} type="button" aria-pressed={filter === st} onClick={() => setFilter(st)} className={`min-h-10 shrink-0 rounded-full border px-4 text-sm font-semibold ${filter === st ? "border-[#0a63e0] bg-[#0a63e0] text-white" : "border-[var(--line)]"}`}>{st === "all" ? "All" : STATUS_LABEL[st]} ({orders?.filter((o) => st === "all" || o.status === st).length ?? 0})</button>
+              ))}
+            </div>
+            <ul className="mt-3 grid gap-3">
+              {orders?.filter((o) => (filter === "all" || o.status === filter) && o.label.toLowerCase().includes(query.trim().toLowerCase())).map((o) => (
                 <li key={o.id}>
-                  <button type="button" onClick={() => void show(o.id)} className="flex w-full flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e3e9f7] bg-white p-4 text-left transition hover:border-[#0a63e0]">
-                    <span><b className="block text-lg">{o.label}</b><span className="text-sm text-[#5b6b94]">{o.studentCount} students · {when(o.createdAt)}</span></span>
+                  <button type="button" onClick={() => void show(o.id)} className="flex w-full flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4 text-left transition hover:border-[#0a63e0]">
+                    <span><b className="block text-lg">{o.label}</b><span className="text-sm text-[var(--muted)]">{o.studentCount} students · {when(o.createdAt)}</span></span>
                     <span className="flex items-center gap-3">{busy === o.id && <Loader2 className="size-4 animate-spin" />}<span className={`rounded-full px-3 py-1 text-xs font-bold ${BADGE[o.status]}`}>{STATUS_LABEL[o.status]}</span></span>
                   </button>
                 </li>
