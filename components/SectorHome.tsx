@@ -6,6 +6,7 @@ import { ArrowRight, Headphones, IdCard, LayoutGrid, List, Moon, PenTool, Search
 import { ORG_TYPES } from "@/lib/orgTypes";
 import { ORG_ICONS } from "./orgIcons";
 import OrderBell from "./OrderBell";
+import IdCardHero from "./IdCardHero";
 import { WHATSAPP } from "./DemoModal";
 
 const LIGHT = "[--bg:#f8faff] [--panel:#ffffff] [--line:#e3e9f7] [--text:#0b1f4d] [--muted:#5b6b94] [--soft:#eef3ff] [color-scheme:light]";
@@ -57,6 +58,7 @@ export default function SectorHome() {
       </aside>
 
       <main className="p-4 sm:p-5">
+        {!query && <IdCardHero />}
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <h1 className="text-xl font-semibold">ID Cards</h1>
           <label className={`${BOX} flex h-11 w-full items-center gap-3 rounded-lg px-3 text-sm focus-within:border-[#0a63e0] sm:ml-auto sm:w-72`}>
